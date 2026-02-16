@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Audio Scribe</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .drop-zone {
+            transition: all 0.3s ease;
+            background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='%23CBD5E1FF' stroke-width='2' stroke-dasharray='12%2c 12' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e");
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            background-color: #f1f5f9;
+            background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='16' ry='16' stroke='%233B82F6FF' stroke-width='2' stroke-dasharray='12%2c 12' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e");
+        }
+
+        .loader {
+            width: 48px;
+            height: 48px;
+            border: 5px solid #e2e8f0;
+            border-bottom-color: #3b82f6;
+            border-radius: 50%;
+            display: inline-block;
+            box-sizing: border-box;
+            animation: rotation 1s linear infinite;
+        }
+
+        @keyframes rotation {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Custom Scrollbar for the textarea */
+        textarea::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <!-- Main Container -->
+    <div class="w-full max-w-2xl bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col h-[85vh] md:h-auto md:min-h-[600px] relative">
+        
+        <!-- Header -->
+        <div class="p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 text-white p-2 rounded-lg">
+                    <i class="fa-solid fa-wave-square"></i>
+                </div>
+                <h1 class="text-xl font-semibold tracking-tight text-slate-900">Audio Scribe</h1>
+            </div>
+            <!-- Clean header, no badges -->
+        </div>
+
+        <!-- Content Area -->
+        <div class="flex-1 p-4 sm:p-6 flex flex-col relative overflow-hidden">
+            
+            <!-- Upload View -->
+            <div id="uploadView" class="flex-1 flex flex-col">
+                <div class="text-center mb-6 mt-4">
+                    <h2 class="text-2xl font-light text-slate-800 mb-2">Upload Audio</h2>
+                    <p class="text-slate-500 text-sm">Supports MP3, WAV, AAC, OGG (Max 100MB)</p>
+                </div>
+
+                <div id="dropZone" class="flex-1 drop-zone rounded-2xl flex flex-col items-center justify-center cursor-pointer min-h-[250px] relative mb-4">
+                    <input type="file" id="fileInput" accept="audio/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                    <div class="text-center pointer-events-none p-6">
+                        <div class="w-16 h-16 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                        </div>
+                        <p class="font-medium text-slate-700 hidden sm:block">Click to upload or drag & drop</p>
+                        <p class="font-medium text-slate-700 sm:hidden">Tap to upload audio</p>
+                        <p class="text-xs text-slate-400 mt-2">Ready for transcription</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading View -->
+            <div id="loadingView" class="hidden absolute inset-0 bg-white z-20 flex flex-col items-center justify-center">
+                <span class="loader mb-6"></span>
+                <h3 class="text-lg font-medium text-slate-800 animate-pulse">Transcribing...</h3>
+                <p class="text-sm text-slate-500 mt-2">Listening to your audio file</p>
+            </div>
+
+            <!-- Result View -->
+            <div id="resultView" class="hidden flex-1 flex flex-col h-full">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-medium text-slate-700 flex items-center gap-2">
+                        <i class="fa-regular fa-file-lines text-slate-400"></i> Transcription
+                    </h3>
+                    <button onclick="resetApp()" class="text-xs text-slate-400 hover:text-slate-600 font-medium">
+                        Upload New
+                    </button>
+                </div>
+                
+                <div class="flex-1 bg-slate-50 rounded-xl border border-slate-200 p-1 overflow-hidden flex flex-col relative group">
+                    <textarea id="transcriptionText" class="w-full h-full bg-transparent border-none resize-none p-4 focus:ring-0 text-slate-700 leading-relaxed text-sm" readonly></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mt-4">
+                    <button onclick="copyToClipboard()" class="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all text-sm font-medium shadow-sm active:bg-slate-100">
+                        <i class="fa-regular fa-copy"></i> Copy
+                    </button>
+                    <button onclick="shareText()" class="flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all text-sm font-medium shadow-sm shadow-blue-200 active:bg-blue-800">
+                        <i class="fa-solid fa-share-nodes"></i> Share
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Toast Notification -->
+        <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 transform transition-all duration-300 translate-y-20 opacity-0 bg-slate-800 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2 z-50 whitespace-nowrap">
+            <i class="fa-solid fa-circle-info text-blue-400"></i>
+            <span id="toastMsg">Notification</span>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Configuration ---
+        // PASTE YOUR API KEY INSIDE THE QUOTES BELOW
+        const apiKey = "AIzaSyDWvCFjauC9W9wxMAbYQ54ENy-bB73oZuc"; 
+        
+        const MODEL_NAME = "gemini-2.5-flash-preview-09-2025";
+        
+        // --- DOM Elements ---
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadView = document.getElementById('uploadView');
+        const loadingView = document.getElementById('loadingView');
+        const resultView = document.getElementById('resultView');
+        const transcriptionText = document.getElementById('transcriptionText');
+
+        // --- Event Listeners ---
+        
+        // Drag and Drop Visuals
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        // --- Logic ---
+
+        async function handleFile(file) {
+            if (!file.type.startsWith('audio/')) {
+                showToast("Please upload a valid audio file.");
+                return;
+            }
+
+            if (file.size > 100 * 1024 * 1024) { // 100MB limit check
+                showToast("File is too large. Limit is 100MB.");
+                return;
+            }
+
+            // Switch to loading UI
+            uploadView.classList.add('hidden');
+            loadingView.classList.remove('hidden');
+
+            try {
+                const base64Audio = await convertFileToBase64(file);
+                const text = await transcribeWithGemini(base64Audio, file.type);
+                
+                // Show Result
+                transcriptionText.value = text;
+                loadingView.classList.add('hidden');
+                resultView.classList.remove('hidden');
+            } catch (error) {
+                console.error(error);
+                showToast(error.message || "An error occurred during transcription.");
+                resetApp();
+            }
+        }
+
+        function convertFileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    // Remove the data URL prefix (e.g., "data:audio/mp3;base64,")
+                    const base64String = reader.result.split(',')[1];
+                    resolve(base64String);
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function transcribeWithGemini(base64Data, mimeType) {
+            if (!apiKey) {
+                throw new Error("API Key is missing in code.");
+            }
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: "Please transcribe this audio file accurately. Return only the transcription text, no preamble or markdown." },
+                        {
+                            inlineData: {
+                                mimeType: mimeType,
+                                data: base64Data
+                            }
+                        }
+                    ]
+                }]
+            };
+
+            // Retry logic with exponential backoff
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            
+            for (let i = 0; i <= delays.length; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        const errData = await response.json();
+                        throw new Error(errData.error?.message || `API Error: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    
+                    if (data.candidates && data.candidates[0].content) {
+                        return data.candidates[0].content.parts[0].text;
+                    } else {
+                        throw new Error("No transcription could be generated.");
+                    }
+
+                } catch (err) {
+                    if (i === delays.length) throw err; // Throw on last attempt
+                    // Wait before retrying
+                    await new Promise(r => setTimeout(r, delays[i]));
+                }
+            }
+        }
+
+        // --- UI Utilities ---
+
+        function resetApp() {
+            fileInput.value = '';
+            transcriptionText.value = '';
+            loadingView.classList.add('hidden');
+            resultView.classList.add('hidden');
+            uploadView.classList.remove('hidden');
+        }
+
+        function copyToClipboard() {
+            const text = transcriptionText.value;
+            if (!text) return;
+            
+            // Clipboard API fallback logic for iframe/different contexts
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => showToast("Copied to clipboard!"));
+            } else {
+                transcriptionText.select();
+                document.execCommand('copy');
+                window.getSelection().removeAllRanges();
+                showToast("Copied to clipboard!");
+            }
+        }
+
+        function shareText() {
+            const text = transcriptionText.value;
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Audio Transcription',
+                    text: text
+                }).catch(console.error);
+            } else {
+                copyToClipboard();
+                showToast("Share not supported, text copied instead.");
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msg = document.getElementById('toastMsg');
+            msg.innerText = message;
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
